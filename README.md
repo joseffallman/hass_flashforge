@@ -17,7 +17,7 @@ _Integration to integrate with [FlashForge 3D printers][flashforge]._
 
 Platform | Description
 -- | --
-`sensor` | Show info from your 3d printer. <ul><li>temp sensors (bed and extruder)</li><li>Print progress</li><li>Printer status</li></ul>
+`sensor` | Show info from your 3d printer. <ul><li>temp sensors (bed and all extruders)</li><li>Print progress</li><li>Printer status</li></ul>
 `camera` | Printer camera if exists.
 
 # Installation
@@ -35,6 +35,11 @@ Platform | Description
 ## Configuration is done in the UI
 1. In the HA UI go to "Configuration" -> "Integrations" click "+" and search for "FlashForge"
 <!---->
+
+## Options
+The polling interval can be changed in the options of the integration (default 60 s). Some printer firmwares (e.g. Creator 3 V1.4.8, Adventurer 3) stop accepting network connections after many requests until the printer is restarted. A longer interval makes that less likely.
+
+The printer accepts only one network connection at a time. The integration connects for each update and disconnects right away, so FlashPrint can still connect.
 
 
 # Contributions are welcome!

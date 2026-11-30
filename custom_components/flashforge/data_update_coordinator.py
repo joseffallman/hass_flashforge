@@ -1,17 +1,36 @@
 """DataUpdateCoordinator for flashforge integration."""
 
+import asyncio
 import logging
 from datetime import timedelta
 
 from ffpp.Printer import ConnectionStatus, Printer
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DEFAULT_NAME, DOMAIN, MAX_FAILED_UPDATES, SCAN_INTERVAL
+from .const import (
+    DEFAULT_NAME,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    MAX_FAILED_UPDATES,
+    STATUS_PAUSED,
+    STATUS_PRINTING,
+    UPDATE_TIMEOUT,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+# Files can't be added while printing, so the file list isn't read then.
+PRINTING_STATUSES = (STATUS_PRINTING, STATUS_PAUSED)
+
+
+def scan_interval(config_entry: ConfigEntry) -> timedelta:
+    """Return the polling interval set in the options."""
+    seconds = config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    return timedelta(seconds=seconds)
 
 
 class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
@@ -27,7 +46,7 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
             hass,
             _LOGGER,
             name=f"{DEFAULT_NAME}-{config_entry.entry_id}",
-            update_interval=timedelta(seconds=SCAN_INTERVAL),
+            update_interval=scan_interval(config_entry),
             update_method=self.async_update_data,
         )
         self.config_entry = config_entry
@@ -37,12 +56,23 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
             "status": None,
         }
         self.failedupdates = 0
+        self._files: list[str] = []
 
     async def async_update_data(self) -> dict[str, list[str] | str | None]:
         """Update data via API."""
         try:
-            await self.printer.update()
-            files = await self.printer.network.sendGetFileNames()
+            async with asyncio.timeout(UPDATE_TIMEOUT):
+                # The printer firmware stops accepting connections after too
+                # many connections and requests, so everything is read in one
+                # connection. It's closed afterwards, the printer accepts only
+                # one connection and FlashPrint must be able to connect.
+                await self.printer.update(disconnect=False)
+                if self.printer.machine_status not in PRINTING_STATUSES:
+                    files = await self.printer.network.sendGetFileNames(
+                        disconnect=False
+                    )
+                    self._files = [f.removeprefix("/data/") for f in files or []]
+                await self.printer.network.disconnect()
         except (TimeoutError, ConnectionError) as err:
             self.failedupdates += 1
             if self.failedupdates >= MAX_FAILED_UPDATES:
@@ -50,12 +80,9 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
                 raise UpdateFailed(err) from err
             return await self.async_update_data()
 
-        if not files:
-            files = []
-        files = [f.removeprefix("/data/") for f in files]
         self.failedupdates = 0
 
-        return {"status": self.printer.machine_status, "files": files}
+        return {"status": self.printer.machine_status, "files": self._files}
 
     async def async_config_entry_first_refresh(self) -> None:
         """Connect to printer and update with machine info."""

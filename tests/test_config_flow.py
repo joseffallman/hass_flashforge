@@ -1,15 +1,25 @@
 """Tests for the Flashforge config flow."""
 
+from datetime import timedelta
 from unittest.mock import MagicMock
 
 import pytest
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT, CONF_SOURCE
+from homeassistant.const import (
+    CONF_IP_ADDRESS,
+    CONF_PORT,
+    CONF_SCAN_INTERVAL,
+    CONF_SOURCE,
+)
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 
-from custom_components.flashforge.const import CONF_SERIAL_NUMBER, DOMAIN
+from custom_components.flashforge.const import (
+    CONF_SERIAL_NUMBER,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
 
 from . import get_schema_default, get_schema_suggested, init_integration
 
@@ -216,3 +226,33 @@ async def test_printer_not_responding(
     mock_printer_network.connect.side_effect = TimeoutError("timeout")
     entry = await init_integration(hass)
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+@pytest.mark.asyncio
+async def test_options_flow_scan_interval(
+    enable_custom_integrations, hass: HomeAssistant, mock_printer_network: MagicMock
+):
+    """Test that the polling interval can be changed without a reload."""
+    entry = await init_integration(hass)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    assert coordinator.update_interval == timedelta(seconds=DEFAULT_SCAN_INTERVAL)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "init"
+
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={CONF_SCAN_INTERVAL: 5}
+        )
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_SCAN_INTERVAL: 90}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options == {CONF_SCAN_INTERVAL: 90}
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.data[DOMAIN][entry.entry_id] is coordinator
+    assert coordinator.update_interval == timedelta(seconds=90)

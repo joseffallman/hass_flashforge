@@ -1,6 +1,7 @@
 """Tests for the Flashforge sensors."""
 
-from unittest.mock import MagicMock
+import asyncio
+from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.const import STATE_UNAVAILABLE
@@ -11,6 +12,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from custom_components.flashforge.const import DOMAIN, MAX_FAILED_UPDATES
 
 from . import init_integration
+from .const_response import (
+    MACHINE_INFO_TWO_EXTRUDERS,
+    PROGRESS_PRINTING_PER_MILLE,
+    TEMP_PRINTING_TWO_EXTRUDERS,
+)
 
 SENSORS = (
     {
@@ -45,7 +51,7 @@ SENSORS = (
     },
     {
         "entity_id": "sensor.adventurer4_job_percentage",
-        "state": "11",
+        "state": "11.0",
         "name": "Adventurer4 Job Percentage",
         "unique_id": "SNADVA1234567_job_percentage",
     },
@@ -130,6 +136,60 @@ async def test_sensor_update_error2(
         mock_printer_network.sendStatusRequest.call_count
         == INIT_CALL_COUNT + MAX_FAILED_UPDATES
     )
+    for expected in SENSORS:
+        state = hass.states.get(expected["entity_id"])
+        assert state.state == STATE_UNAVAILABLE
+
+
+@pytest.mark.asyncio
+async def test_two_extruders_and_per_mille_progress(
+    enable_custom_integrations, hass: HomeAssistant, mock_printer_network: MagicMock
+):
+    """Test a Creator 3: two extruders and progress reported in per mille."""
+    mock_printer_network.sendInfoRequest.return_value = MACHINE_INFO_TWO_EXTRUDERS
+    mock_printer_network.sendTempRequest.side_effect = None
+    mock_printer_network.sendTempRequest.return_value = TEMP_PRINTING_TWO_EXTRUDERS
+    mock_printer_network.sendProgressRequest.side_effect = None
+    mock_printer_network.sendProgressRequest.return_value = PROGRESS_PRINTING_PER_MILLE
+    await init_integration(hass)
+
+    expected_states = {
+        "sensor.adventurer4_extruder0_current": "210.0",
+        "sensor.adventurer4_extruder0_target": "210.0",
+        "sensor.adventurer4_extruder1_current": "33.0",
+        "sensor.adventurer4_extruder1_target": "0.0",
+        "sensor.adventurer4_bed_current": "45.0",
+        "sensor.adventurer4_bed_target": "45.0",
+        "sensor.adventurer4_job_percentage": "46.1",
+    }
+    for entity_id, expected in expected_states.items():
+        state = hass.states.get(entity_id)
+        assert state is not None, entity_id
+        assert state.state == expected, entity_id
+    assert hass.states.get("sensor.adventurer4_extruder_current") is None
+
+
+@pytest.mark.asyncio
+async def test_sensor_update_hanging_printer(
+    enable_custom_integrations, hass: HomeAssistant, mock_printer_network: MagicMock
+):
+    """Test that a printer that never answers can't stall the updates."""
+    entry = await init_integration(hass)
+
+    async def never_answers(*_args: object, **_kwargs: object) -> str:
+        await asyncio.Event().wait()
+        return ""
+
+    mock_printer_network.sendStatusRequest.side_effect = never_answers
+
+    coordinator: DataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    with patch(
+        "custom_components.flashforge.data_update_coordinator.UPDATE_TIMEOUT", 0.01
+    ):
+        await asyncio.wait_for(coordinator.async_refresh(), 5)
+    await hass.async_block_till_done()
+
+    assert not coordinator.last_update_success
     for expected in SENSORS:
         state = hass.states.get(expected["entity_id"])
         assert state.state == STATE_UNAVAILABLE

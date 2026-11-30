@@ -35,7 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 class FlashforgeSensorEntityDescription(SensorEntityDescription):
     """Sensor entity description with added value fnc."""
 
-    value_fnc: Callable[[Printer], str | int | None] | None = None
+    value_fnc: Callable[[Printer], str | float | None] | None = None
 
 
 @dataclass(frozen=True)

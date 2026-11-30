@@ -23,5 +23,16 @@
                 "description": "Found printer {machine_name} on {ip_addr}. Do you want to add this printer to Home Assistant?"
             }
         }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Flashforge options",
+                "description": "Some printer firmwares stop accepting connections after many requests until the printer is restarted. A longer interval makes this less likely, the sensors update less often.",
+                "data": {
+                    "scan_interval": "Polling interval"
+                }
+            }
+        }
     }
 }
