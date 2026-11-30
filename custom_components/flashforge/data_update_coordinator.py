@@ -2,7 +2,8 @@
 
 import asyncio
 import logging
-from datetime import timedelta
+import time
+from datetime import datetime, timedelta
 
 from ffpp.Printer import ConnectionStatus, Printer
 from homeassistant.config_entries import ConfigEntry
@@ -10,6 +11,7 @@ from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import (
     DEFAULT_NAME,
@@ -20,6 +22,7 @@ from .const import (
     STATUS_PRINTING,
     UPDATE_TIMEOUT,
 )
+from .estimator import PrintTimeEstimator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,6 +60,9 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
         }
         self.failedupdates = 0
         self._files: list[str] = []
+        self.estimator = PrintTimeEstimator()
+        self.job_remaining: int | None = None
+        self.job_end: datetime | None = None
 
     async def async_update_data(self) -> dict[str, list[str] | str | None]:
         """Update data via API."""
@@ -81,8 +87,30 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
             return await self.async_update_data()
 
         self.failedupdates = 0
+        self._update_job_estimate()
 
         return {"status": self.printer.machine_status, "files": self._files}
+
+    def _update_job_estimate(self) -> None:
+        self.estimator.update(
+            status=self.printer.machine_status,
+            progress=self.printer.print_percent,
+            now=time.monotonic(),
+        )
+        remaining = self.estimator.remaining
+        _LOGGER.debug(
+            "Job estimate: status=%r progress=%r remaining=%r",
+            self.printer.machine_status,
+            self.printer.print_percent,
+            remaining,
+        )
+        if remaining is None:
+            self.job_remaining = None
+            self.job_end = None
+            return
+        self.job_remaining = round(remaining / 60)
+        end = dt_util.utcnow() + timedelta(seconds=remaining)
+        self.job_end = end.replace(second=0, microsecond=0)
 
     async def async_config_entry_first_refresh(self) -> None:
         """Connect to printer and update with machine info."""

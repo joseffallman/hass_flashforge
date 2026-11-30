@@ -54,3 +54,7 @@ STATUS_PRINTING = (
     "CurrentFile: RussianDollMazeModels.gx\r\n"
     "ok\r\n"
 )
+# Padded value, must still be recognized as printing.
+STATUS_PRINTING_PADDED = STATUS_PRINTING.replace(
+    "BUILDING_FROM_SD\r\n", "BUILDING_FROM_SD \r\n"
+)

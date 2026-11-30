@@ -1,6 +1,8 @@
 """Tests for the Flashforge sensors."""
 
 import asyncio
+from datetime import timedelta
+from itertools import count
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -8,6 +10,7 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from custom_components.flashforge.const import DOMAIN, MAX_FAILED_UPDATES
 
@@ -15,6 +18,8 @@ from . import init_integration
 from .const_response import (
     MACHINE_INFO_TWO_EXTRUDERS,
     PROGRESS_PRINTING_PER_MILLE,
+    STATUS_PRINTING,
+    STATUS_PRINTING_PADDED,
     TEMP_PRINTING_TWO_EXTRUDERS,
 )
 
@@ -54,6 +59,19 @@ SENSORS = (
         "state": "11.0",
         "name": "Adventurer4 Job Percentage",
         "unique_id": "SNADVA1234567_job_percentage",
+    },
+    {
+        # Not enough progress for an estimate.
+        "entity_id": "sensor.adventurer4_job_remaining",
+        "state": "unknown",
+        "name": "Adventurer4 Job Remaining",
+        "unique_id": "SNADVA1234567_job_remaining",
+    },
+    {
+        "entity_id": "sensor.adventurer4_job_end",
+        "state": "unknown",
+        "name": "Adventurer4 Job End",
+        "unique_id": "SNADVA1234567_job_end",
     },
 )
 
@@ -193,3 +211,46 @@ async def test_sensor_update_hanging_printer(
     for expected in SENSORS:
         state = hass.states.get(expected["entity_id"])
         assert state.state == STATE_UNAVAILABLE
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [STATUS_PRINTING, STATUS_PRINTING_PADDED])
+async def test_remaining_time_estimate(
+    enable_custom_integrations,
+    hass: HomeAssistant,
+    mock_printer_network: MagicMock,
+    status: str,
+):
+    """Test the estimated remaining time and end of a print at 1 % per minute."""
+    mock_printer_network.sendStatusRequest.side_effect = None
+    mock_printer_network.sendStatusRequest.return_value = status
+    mock_printer_network.sendProgressRequest.side_effect = (
+        f"CMD M27 Received.\r\nSD printing byte {per_mille}/1000\r\nok\r\n"
+        for per_mille in count(0, 10)
+    )
+
+    with (
+        patch("custom_components.flashforge.data_update_coordinator.time") as mock_time,
+        patch("custom_components.flashforge.estimator.MIN_PROGRESS_FOR_ESTIMATE", 5),
+    ):
+        mock_time.monotonic.side_effect = count(0, 60)
+        entry = await init_integration(hass)
+        coordinator: DataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+        # Connecting read 0 %, the two coordinator updates during setup 1 % and
+        # 2 %. The first step was to 2 %, so 7 % is needed for an estimate.
+        for _ in range(5):
+            await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    # 7 % done, 93 % left.
+    assert hass.states.get("sensor.adventurer4_job_percentage").state == "7.0"
+    job_remaining = hass.states.get("sensor.adventurer4_job_remaining")
+    assert job_remaining.state == "93"
+    assert job_remaining.attributes["estimate_state"] == "estimating"
+    assert job_remaining.attributes["observed_progress"] == 5.0  # noqa: PLR2004
+    assert job_remaining.attributes["resets"] == 0
+    job_end = dt_util.parse_datetime(
+        hass.states.get("sensor.adventurer4_job_end").state
+    )
+    expected_end = dt_util.utcnow() + timedelta(minutes=93)
+    assert abs(job_end - expected_end) < timedelta(minutes=2)
