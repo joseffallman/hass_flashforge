@@ -1,3 +1,4 @@
+*.lock
 # artifacts
 __pycache__
 .pytest*
