@@ -7,7 +7,8 @@
 [![hacs][hacsbadge]][hacs]
 
 For newer printers, check out this repo:
-https://github.com/GhostTypes/ff-5mp-hass
+https://github.com/Parallel-7/ff-5mp-hass or
+https://gitlab.com/GhostTypes/ff-5mp-hass
 
 
 # About
