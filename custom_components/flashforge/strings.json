@@ -24,5 +24,16 @@
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Flashforge options",
+        "description": "Some printer firmwares stop accepting connections after many requests until the printer is restarted. A longer interval makes this less likely, the sensors update less often.",
+        "data": {
+          "scan_interval": "Polling interval"
+        }
+      }
+    }
   }
 }

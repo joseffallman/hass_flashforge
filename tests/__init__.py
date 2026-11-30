@@ -1,14 +1,18 @@
 """Tests for the Flashforge integration."""
 
-from typing import Any
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import voluptuous as vol
 from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT
-from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.flashforge.const import CONF_SERIAL_NUMBER, DOMAIN
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 
 def get_schema_default(schema: vol.Schema, key_name: str) -> Any:
@@ -17,8 +21,10 @@ def get_schema_default(schema: vol.Schema, key_name: str) -> Any:
         if schema_key == key_name:
             if schema_key.default is not vol.UNDEFINED:
                 return schema_key.default()
-            raise AttributeError(f"{key_name} doesn't have a default.")
-    raise KeyError(f"{key_name} not in schema.")
+            msg = f"{key_name} doesn't have a default."
+            raise AttributeError(msg)
+    msg = f"{key_name} not in schema."
+    raise KeyError(msg)
 
 
 def get_schema_suggested(schema: vol.Schema, key_name: str) -> Any:
@@ -30,13 +36,16 @@ def get_schema_suggested(schema: vol.Schema, key_name: str) -> Any:
                 and "suggested_value" in schema_key.description
             ):
                 return schema_key.description["suggested_value"]
-            raise AttributeError(f"{key_name} doesn't have a suggested value.")
-    raise KeyError(f"{key_name} not in schema.")
+            msg = f"{key_name} doesn't have a suggested value."
+            raise AttributeError(msg)
+    msg = f"{key_name} not in schema."
+    raise KeyError(msg)
 
 
 @pytest.mark.asyncio
 async def init_integration(
-    hass: HomeAssistant, skip_setup: bool = False
+    hass: HomeAssistant,
+    skip_setup: bool = False,  # noqa: FBT001, FBT002
 ) -> MockConfigEntry:
     """Set up a Flashforge printer in Home Assistant."""
     entry = MockConfigEntry(

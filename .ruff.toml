@@ -1,6 +1,6 @@
 # The contents of this file is based on https://github.com/home-assistant/core/blob/dev/pyproject.toml
 
-target-version = "py314"
+target-version = "py313"
 
 [lint]
 select = ["ALL"]
@@ -11,6 +11,12 @@ ignore = [
     "D212",   # multi-line-summary-first-line (incompatible with formatter)
     "COM812", # incompatible with formatter
     "ISC001", # incompatible with formatter
+]
+
+[lint.per-file-ignores]
+"tests/**/*.py" = [
+    "ARG001", # Pytest fixtures can be used for their side effects
+    "S101",   # Assertions are expected in tests
 ]
 
 [lint.flake8-pytest-style]

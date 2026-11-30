@@ -5,5 +5,5 @@ homeassistant==2026.6.4
 pytest
 pytest-cov>2.9.0
 pytest-homeassistant-custom-component>0.13.92
-ffpp==0.0.15
+ffpp==0.0.16
 aiohttp_cors
