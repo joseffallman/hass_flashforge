@@ -1,14 +1,15 @@
 """DataUpdateCoordinator for flashforge integration."""
 
+from __future__ import annotations
+
 import asyncio
 import logging
 import time
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 
 from ffpp.Printer import ConnectionStatus, Printer
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
-from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -23,6 +24,10 @@ from .const import (
     UPDATE_TIMEOUT,
 )
 from .estimator import PrintTimeEstimator
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 

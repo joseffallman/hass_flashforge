@@ -1,21 +1,29 @@
 """Tests for the Flashforge data update coordinator."""
 
-from unittest.mock import MagicMock
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import pytest
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from custom_components.flashforge.const import DOMAIN
 
 from . import init_integration
 from .const_response import STATUS_PRINTING, STATUS_READY
 
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
+
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+
 
 @pytest.mark.asyncio
 async def test_one_connection_per_update(
-    enable_custom_integrations, hass: HomeAssistant, mock_printer_network: MagicMock
-):
+    enable_custom_integrations: None,
+    hass: HomeAssistant,
+    mock_printer_network: MagicMock,
+) -> None:
     """Test that everything is read in one connection, closed afterwards."""
     mock_printer_network.sendStatusRequest.side_effect = None
     mock_printer_network.sendStatusRequest.return_value = STATUS_READY
