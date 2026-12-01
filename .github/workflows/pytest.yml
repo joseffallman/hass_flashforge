@@ -6,6 +6,8 @@ name: Pytest
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
 
 jobs:
   tests:
@@ -13,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.13"]
+        python-version: ["3.14"]
 
     steps:
     - uses: szenius/set-timezone@v2.0
@@ -29,7 +31,8 @@ jobs:
 
     - name: Install dependencies
       run: |
-        python3 -m pip install -r requirements.txt
+        python3 -m pip install -r requirements_common.txt
+        python3 -m pip install -r requirements_dev.txt
         python3 -m pip install pytest-md pytest-emoji
 
     - uses: pavelzw/pytest-action@v2
