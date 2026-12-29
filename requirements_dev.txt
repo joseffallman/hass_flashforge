@@ -9,3 +9,5 @@ ffpp==0.0.16
 aiohttp_cors
 # Needed by Home Assistant's camera platform, keep in sync with its manifest.
 PyTurboJPEG==1.8.3
+# The test fixtures use Bluetooth; keep this in sync with Home Assistant's manifest.
+habluetooth==6.8.1
