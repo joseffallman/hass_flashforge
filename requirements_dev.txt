@@ -7,3 +7,5 @@ pytest-cov>2.9.0
 pytest-homeassistant-custom-component>0.13.92
 ffpp==0.0.16
 aiohttp_cors
+# Needed by Home Assistant's camera platform, keep in sync with its manifest.
+PyTurboJPEG==1.8.3
