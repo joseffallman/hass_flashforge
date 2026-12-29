@@ -6,12 +6,17 @@ target-version = "py313"
 select = ["ALL"]
 
 ignore = [
-    "ANN101", # Missing type annotation for `self` in method
     "ANN401", # Dynamically typed expressions (typing.Any) are disallowed
     "D203",   # no-blank-line-before-class (incompatible with formatter)
     "D212",   # multi-line-summary-first-line (incompatible with formatter)
     "COM812", # incompatible with formatter
     "ISC001", # incompatible with formatter
+]
+
+[lint.per-file-ignores]
+"tests/**/*.py" = [
+    "ARG001", # Pytest fixtures can be used for their side effects
+    "S101",   # Assertions are expected in tests
 ]
 
 [lint.flake8-pytest-style]

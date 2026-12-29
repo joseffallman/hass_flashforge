@@ -1,0 +1,38 @@
+{
+    "config": {
+        "flow_title": "Flashforge 3D-Drucker: {serial_number}",
+        "abort": {
+            "no_devices_found": "Keine Geräte im Netzwerk gefunden"
+        },
+        "error": {
+            "cannot_connect": "Verbindung fehlgeschlagen, ist die IP-Adresse richtig?"
+        },
+        "step": {
+            "confirm": {
+                "description": "Möchtest du die Einrichtung starten?"
+            },
+            "user": {
+                "data": {
+                    "ip_addr": "IP-Adresse des 3D-Druckers",
+                    "port": "Port"
+                },
+                "description": "IP-Adresse und Port des Flashforge-3D-Druckers eingeben. Leer lassen, um den Drucker automatisch zu suchen."
+            },
+            "auto_confirm": {
+                "title": "Flashforge-Gerät gefunden",
+                "description": "Drucker {machine_name} unter {ip_addr} gefunden. Möchtest du diesen Drucker zu Home Assistant hinzufügen?"
+            }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Flashforge-Optionen",
+                "description": "Manche Drucker-Firmwares nehmen nach vielen Abfragen keine Verbindungen mehr an, bis der Drucker neu gestartet wird. Ein längeres Intervall macht das unwahrscheinlicher, die Sensoren aktualisieren dafür seltener.",
+                "data": {
+                    "scan_interval": "Abfrageintervall"
+                }
+            }
+        }
+    }
+}
