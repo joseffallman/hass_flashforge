@@ -26,7 +26,7 @@ STREAM_END_LIMIT = 5.0  # seconds for a live stream to end after unload
 
 
 @pytest.fixture
-async def camera(socket_enabled: None) -> AsyncIterator[FakeSingleClientCamera]:  # noqa: ARG001
+async def camera(socket_enabled: None) -> AsyncIterator[FakeSingleClientCamera]:
     """Run a fake single-client camera on localhost."""
     cam = FakeSingleClientCamera()
     await cam.start()
@@ -53,7 +53,7 @@ async def wait_until(predicate, limit: float = 3.0) -> None:  # noqa: ANN001
 
 
 async def test_camera_entity(
-    enable_custom_integrations: None,  # noqa: ARG001
+    enable_custom_integrations: None,
     hass: HomeAssistant,
     mock_printer_network: MagicMock,
     camera: FakeSingleClientCamera,
@@ -66,7 +66,7 @@ async def test_camera_entity(
 
 
 async def test_snapshot(
-    enable_custom_integrations: None,  # noqa: ARG001
+    enable_custom_integrations: None,
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     mock_printer_network: MagicMock,
@@ -84,7 +84,7 @@ async def test_snapshot(
 
 
 async def test_live_viewers_and_snapshots_share_one_connection(
-    enable_custom_integrations: None,  # noqa: ARG001
+    enable_custom_integrations: None,
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     mock_printer_network: MagicMock,
@@ -118,7 +118,7 @@ async def test_live_viewers_and_snapshots_share_one_connection(
 
 
 async def test_busy_camera_snapshot_fails_cleanly(
-    enable_custom_integrations: None,  # noqa: ARG001
+    enable_custom_integrations: None,
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     mock_printer_network: MagicMock,
@@ -138,7 +138,7 @@ async def test_busy_camera_snapshot_fails_cleanly(
 
 
 async def test_unload_stops_stream(
-    enable_custom_integrations: None,  # noqa: ARG001
+    enable_custom_integrations: None,
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     mock_printer_network: MagicMock,
