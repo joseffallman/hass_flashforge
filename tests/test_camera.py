@@ -62,7 +62,10 @@ async def test_camera_entity(
     _entry_id, entity_id = await setup_camera(hass, mock_printer_network, camera)
     state = hass.states.get(entity_id)
     assert state is not None
-    assert state.name == "Camera"
+    entity = er.async_get(hass).async_get(entity_id)
+    assert entity is not None
+    assert entity.original_name == "Camera"
+    assert entity.unique_id == UNIQUE_ID
 
 
 async def test_snapshot(
