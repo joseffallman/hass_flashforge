@@ -19,6 +19,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_FAILED_UPDATES,
+    MISSED_UPDATE_INTERVAL,
     STATUS_PAUSED,
     STATUS_PRINTING,
     UPDATE_TIMEOUT,
@@ -39,6 +40,11 @@ def scan_interval(config_entry: ConfigEntry) -> timedelta:
     """Return the polling interval set in the options."""
     seconds = config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
     return timedelta(seconds=seconds)
+
+
+def error_message(err: Exception) -> str:
+    """Return a readable message, timeouts often don't have any text."""
+    return str(err) or "No answer from the printer"
 
 
 class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
@@ -64,6 +70,7 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
             "status": None,
         }
         self.failedupdates = 0
+        self._may_miss_update = False
         self._files: list[str] = []
         self.estimator = PrintTimeEstimator()
         self.job_remaining: int | None = None
@@ -86,15 +93,31 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
                 await self.printer.network.disconnect()
         except (TimeoutError, ConnectionError) as err:
             self.failedupdates += 1
-            if self.failedupdates >= MAX_FAILED_UPDATES:
-                self.failedupdates = 0
-                raise UpdateFailed(err) from err
-            return await self.async_update_data()
+            if (
+                isinstance(err, ConnectionError)
+                and self.failedupdates < MAX_FAILED_UPDATES
+            ):
+                # The connection was lost, a new one often works right away.
+                return await self.async_update_data()
+            self.failedupdates = 0
+            return self._missed_update(err)
 
         self.failedupdates = 0
+        self._may_miss_update = True
+        self.update_interval = scan_interval(self.config_entry)
         self._update_job_estimate()
 
         return {"status": self.printer.machine_status, "files": self._files}
+
+    def _missed_update(self, err: Exception) -> dict[str, list[str] | str | None]:
+        """Keep the last values once, fail when the next update is missed too."""
+        if not self._may_miss_update:
+            self.update_interval = scan_interval(self.config_entry)
+            raise UpdateFailed(error_message(err)) from err
+        _LOGGER.debug("Missed an update, keep the values: %s", error_message(err))
+        self._may_miss_update = False
+        self.update_interval = timedelta(seconds=MISSED_UPDATE_INTERVAL)
+        return self.data
 
     def _update_job_estimate(self) -> None:
         self.estimator.update(

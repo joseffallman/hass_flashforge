@@ -13,7 +13,7 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry
 from homeassistant.util import dt as dt_util
 
-from custom_components.flashforge.const import DOMAIN, MAX_FAILED_UPDATES
+from custom_components.flashforge.const import DOMAIN
 
 from . import init_integration
 from .const_response import (
@@ -129,7 +129,7 @@ async def test_sensor_update_error(
     hass: HomeAssistant,
     mock_printer_network: MagicMock,
 ) -> None:
-    """Test Flashforge sensors are unavailable after an update error."""
+    """Test Flashforge sensors are unavailable after two missed updates."""
     entry = await init_integration(hass)
 
     # Change printer respond.
@@ -137,6 +137,7 @@ async def test_sensor_update_error(
 
     # Request sensor update.
     coordinator: DataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    await coordinator.async_refresh()
     await coordinator.async_refresh()
     await hass.async_block_till_done()
 
@@ -151,7 +152,7 @@ async def test_sensor_update_error2(
     hass: HomeAssistant,
     mock_printer_network: MagicMock,
 ) -> None:
-    """Test Flashforge sensors are unavailable after an update error."""
+    """Test Flashforge sensors are unavailable after two missed updates."""
     entry = await init_integration(hass)
     init_call_count = 3
 
@@ -161,12 +162,11 @@ async def test_sensor_update_error2(
     # Request sensor update.
     coordinator: DataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     await coordinator.async_refresh()
+    await coordinator.async_refresh()
     await hass.async_block_till_done()
 
-    assert (
-        mock_printer_network.sendStatusRequest.call_count
-        == init_call_count + MAX_FAILED_UPDATES
-    )
+    # A printer that doesn't answer is asked once per update.
+    assert mock_printer_network.sendStatusRequest.call_count == init_call_count + 2
     for expected in SENSORS:
         state = hass.states.get(expected["entity_id"])
         assert state.state == STATE_UNAVAILABLE
@@ -221,7 +221,8 @@ async def test_sensor_update_hanging_printer(
     with patch(
         "custom_components.flashforge.data_update_coordinator.UPDATE_TIMEOUT", 0.01
     ):
-        await asyncio.wait_for(coordinator.async_refresh(), 5)
+        for _ in range(2):
+            await asyncio.wait_for(coordinator.async_refresh(), 5)
     await hass.async_block_till_done()
 
     assert not coordinator.last_update_success

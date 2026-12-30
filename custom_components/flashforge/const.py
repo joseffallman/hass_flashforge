@@ -17,4 +17,7 @@ MIN_SCAN_INTERVAL = 30
 MAX_SCAN_INTERVAL = 600
 # Upper limit for one update attempt, so a hanging printer can't stall updates.
 UPDATE_TIMEOUT = 20
+# Attempts per update when the connection is lost.
 MAX_FAILED_UPDATES = 3
+# Seconds until the printer is asked again after a missed update.
+MISSED_UPDATE_INTERVAL = 30
