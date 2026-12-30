@@ -42,6 +42,9 @@ The polling interval can be changed in the options of the integration (default 6
 
 The printer accepts only one network connection at a time. The integration connects for each update and disconnects right away, so FlashPrint can still connect.
 
+## Current layer
+Some printers report the current layer too high now and then. While printing, `Print Layer` shows the lower of the last two readings, so it can be one update behind.
+
 ## Remaining time
 The printers don't report a remaining time, so it's estimated from the progress rate of the last 5 % once 10 % are done. Time before the first progress (heating up) and pauses doesn't count. The `Job Remaining` sensor has attributes that show why there is no estimate (yet).
 

@@ -24,6 +24,7 @@ from .const import (
     UPDATE_TIMEOUT,
 )
 from .estimator import PrintTimeEstimator
+from .layers import LayerFilter
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -68,6 +69,7 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
         self.estimator = PrintTimeEstimator()
         self.job_remaining: int | None = None
         self.job_end: datetime | None = None
+        self.layer_filter = LayerFilter()
 
     async def async_update_data(self) -> dict[str, list[str] | str | None]:
         """Update data via API."""
@@ -93,6 +95,7 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
 
         self.failedupdates = 0
         self._update_job_estimate()
+        self._update_print_layer()
 
         return {"status": self.printer.machine_status, "files": self._files}
 
@@ -116,6 +119,15 @@ class FlashForgeDataUpdateCoordinator(DataUpdateCoordinator):
         self.job_remaining = round(remaining / 60)
         end = dt_util.utcnow() + timedelta(seconds=remaining)
         self.job_end = end.replace(second=0, microsecond=0)
+
+    def _update_print_layer(self) -> None:
+        # ffpp returns the layer as text.
+        layer = self.printer.print_layer
+        self.layer_filter.update(
+            status=self.printer.machine_status,
+            layer=int(layer) if layer else None,
+            now=self.hass.loop.time(),
+        )
 
     async def async_config_entry_first_refresh(self) -> None:
         """Connect to printer and update with machine info."""
