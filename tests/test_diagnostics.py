@@ -89,7 +89,8 @@ async def test_diagnostics_after_a_failed_update(
     mock_printer_network.sendStatusRequest.side_effect = ConnectionError(
         "Connect call failed ('127.0.0.1', 8899)"
     )
-    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    for _ in range(2):
+        await hass.data[DOMAIN][entry.entry_id].async_refresh()
 
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
 
