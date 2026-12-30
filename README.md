@@ -45,6 +45,9 @@ The printer accepts only one network connection at a time. The integration conne
 ## Remaining time
 The printers don't report a remaining time, so it's estimated from the progress rate of the last 5 % once 10 % are done. Time before the first progress (heating up) and pauses doesn't count. The `Job Remaining` sensor has attributes that show why there is no estimate (yet).
 
+## Diagnostics
+If something doesn't work, download the diagnostics from the three dots menu of the integration and attach the file to your issue. It has the values the integration read from the printer. Serial number, IP address, MAC address and the names of the printer and files are left out.
+
 
 # Contributions are welcome!
 
