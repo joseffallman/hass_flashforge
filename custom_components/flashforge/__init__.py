@@ -85,7 +85,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:  #
         filename = call.data.get("file_name")
         await printer.connect()
         if printer.machine_status != "READY":
-            msg = "printer status is not READY"
+            msg = (
+                "The printer must be READY to start a print, its last status was "
+                f"{printer.machine_status or 'unknown'}"
+            )
+            if printer.machine_status == "BUILDING_COMPLETED":
+                msg += (
+                    ". Clear the bed, confirm the finished print on the printer "
+                    "and wait for the next update"
+                )
             raise HomeAssistantError(msg)
         pr = await printer.network.sendPrintRequest(file=filename)
         _LOGGER.debug("print_file: %s", pr)
