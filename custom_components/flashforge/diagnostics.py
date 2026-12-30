@@ -25,7 +25,18 @@ async def async_get_config_entry_diagnostics(
     and files too as they can be personal. Only add values that are safe to
     share in a public issue.
     """
-    coordinator: FlashForgeDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    entry_data = {
+        "state": entry.state.value,
+        "port": entry.data.get(CONF_PORT),
+        "scan_interval": entry.options.get(CONF_SCAN_INTERVAL),
+    }
+    coordinator: FlashForgeDataUpdateCoordinator | None = hass.data.get(DOMAIN, {}).get(
+        entry.entry_id
+    )
+    if coordinator is None:
+        # The printer isn't set up, there is nothing else to show.
+        return {"entry": entry_data}
+
     printer = coordinator.printer
     estimator = coordinator.estimator
     # Home Assistant keeps the last exception after the printer is back.
@@ -34,10 +45,7 @@ async def async_get_config_entry_diagnostics(
         error = error.__cause__
 
     return {
-        "entry": {
-            "port": entry.data.get(CONF_PORT),
-            "scan_interval": entry.options.get(CONF_SCAN_INTERVAL),
-        },
+        "entry": entry_data,
         "printer": {
             "machine_type": printer.machine_type,
             "firmware": printer.firmware,
