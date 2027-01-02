@@ -6,10 +6,12 @@ import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.components.button import ButtonEntity
-from homeassistant.const import Platform
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, Platform
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry
 
 from . import DOMAIN
+from .commands import printer_errors
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -93,7 +95,8 @@ class PrinterButton(ButtonEntity):
 
     async def async_press(self) -> None:
         """Send out a persistent notification."""
-        result = await self._action()
+        async with printer_errors():
+            result = await self._action()
         _LOGGER.debug("Flashforge printer responded with: %s", result)
 
     @property
@@ -117,5 +120,9 @@ class FilePrinterButton(PrinterButton):
             return
         select_state = self.coordinator.hass.states.get(select_entity)
         state = select_state.state if select_state else None
-        result = await self._action(file=state)
+        if state in (None, STATE_UNAVAILABLE, STATE_UNKNOWN):
+            msg = "Choose a file in the file list first"
+            raise HomeAssistantError(msg)
+        async with printer_errors():
+            result = await self._action(file=state)
         _LOGGER.debug("Flashforge printer responded with: %s", result)
