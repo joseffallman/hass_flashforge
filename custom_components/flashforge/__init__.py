@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+import voluptuous as vol
 from ffpp.Printer import Printer
 from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT, Platform
 from homeassistant.core import (
@@ -14,7 +15,9 @@ from homeassistant.core import (
     SupportsResponse,
 )
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 
+from .commands import printer_errors
 from .const import DOMAIN
 from .data_update_coordinator import FlashForgeDataUpdateCoordinator, scan_interval
 
@@ -30,6 +33,19 @@ PLATFORMS = [
 ]
 
 _LOGGER = logging.getLogger(__name__)
+
+PRINT_FILE_SCHEMA = vol.Schema(
+    {
+        # The name becomes part of a printer command and a line break ends it.
+        vol.Required("file_name"): vol.All(
+            cv.string,
+            vol.Match(
+                r"[^\x00-\x1f\x7f]+\Z",
+                msg="needs a file name without line breaks or control characters",
+            ),
+        )
+    }
+)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:  # noqa: PLR0915
@@ -49,29 +65,33 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:  #
     async def pause(_: ServiceCall) -> None:
         """Handle the service call."""
         _LOGGER.debug("Pause")
-        await printer.connect()
-        pr = await printer.network.sendPauseRequest()
+        async with printer_errors():
+            await printer.connect()
+            pr = await printer.network.sendPauseRequest()
         _LOGGER.debug("pauseRequest: %s", pr)
 
     async def continue_print(_: ServiceCall) -> None:
         """Handle the service call."""
         _LOGGER.debug("Continue")
-        await printer.connect()
-        pr = await printer.network.sendContinueRequest()
+        async with printer_errors():
+            await printer.connect()
+            pr = await printer.network.sendContinueRequest()
         _LOGGER.debug("ContinueRequest: %s", pr)
 
     async def abort(_: ServiceCall) -> None:
         """Handle the service call."""
         _LOGGER.debug("Abort")
-        await printer.connect()
-        pr = await printer.network.sendAbortRequest()
+        async with printer_errors():
+            await printer.connect()
+            pr = await printer.network.sendAbortRequest()
         _LOGGER.debug("AbortRequest: %s", pr)
 
     async def get_file_names(_: ServiceCall) -> ServiceResponse:
         """Handle the service call."""
         _LOGGER.debug("Get file names")
-        await printer.connect()
-        files_list = await printer.network.sendGetFileNames()
+        async with printer_errors():
+            await printer.connect()
+            files_list = await printer.network.sendGetFileNames()
         _LOGGER.debug("FileNames: %s", files_list)
         if not files_list:
             return {"files": []}
@@ -82,18 +102,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:  #
     async def print_file(call: ServiceCall) -> None:
         """Handle the service call."""
         _LOGGER.debug("print_file")
-        filename = call.data.get("file_name")
-        await printer.connect()
+        filename = call.data["file_name"]
+        async with printer_errors():
+            await printer.connect()
         if printer.machine_status != "READY":
             msg = "printer status is not READY"
             raise HomeAssistantError(msg)
-        pr = await printer.network.sendPrintRequest(file=filename)
+        async with printer_errors():
+            pr = await printer.network.sendPrintRequest(file=filename)
         _LOGGER.debug("print_file: %s", pr)
 
     hass.services.async_register(DOMAIN, "pause", pause)
     hass.services.async_register(DOMAIN, "continue_print", continue_print)
     hass.services.async_register(DOMAIN, "abort", abort)
-    hass.services.async_register(DOMAIN, "print_file", print_file)
+    hass.services.async_register(
+        DOMAIN, "print_file", print_file, schema=PRINT_FILE_SCHEMA
+    )
     hass.services.async_register(
         DOMAIN,
         "get_file_names",
