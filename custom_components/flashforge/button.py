@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import Platform
 from homeassistant.helpers import entity_registry
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import DOMAIN
 
@@ -68,12 +69,11 @@ async def async_setup_entry(
     )
 
 
-class PrinterButton(ButtonEntity):
+class PrinterButton(CoordinatorEntity, ButtonEntity):
     """Representation of a demo button entity."""
 
     _attr_has_entity_name = True
     _attr_name = None
-    _attr_should_poll = False
 
     def __init__(
         self,
@@ -84,22 +84,17 @@ class PrinterButton(ButtonEntity):
         action: Callable,
     ) -> None:
         """Initialize the Demo button entity."""
+        super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.config_entry.unique_id}_{name}"
         self._attr_icon = icon
         self._attr_name = f"{name.replace('_', ' ').title()}"
         self._action = action
         self._attr_device_info = coordinator.device_info
-        self.coordinator = coordinator
 
     async def async_press(self) -> None:
         """Send out a persistent notification."""
         result = await self._action()
         _LOGGER.debug("Flashforge printer responded with: %s", result)
-
-    @property
-    def available(self) -> bool:
-        """Return True if entity is available."""
-        return self.coordinator.last_update_success
 
 
 class FilePrinterButton(PrinterButton):

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.camera import Camera, async_get_still_stream
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .mjpeg import MjpegBroadcaster
@@ -43,7 +44,7 @@ async def async_setup_entry(
     async_add_entities([FlashForgeCamera(coordinator, mjpeg_url)])
 
 
-class FlashForgeCamera(Camera):
+class FlashForgeCamera(CoordinatorEntity, Camera):
     """
     FlashForge camera object.
 
@@ -56,9 +57,10 @@ class FlashForgeCamera(Camera):
         self, coordinator: FlashForgeDataUpdateCoordinator, mjpeg_url: str | None
     ) -> None:
         """Initialize."""
-        super().__init__()
+        super().__init__(coordinator)
+        # CoordinatorEntity doesn't call the next __init__.
+        Camera.__init__(self)
         self._mjpeg_url = mjpeg_url
-        self.coordinator = coordinator
         self._broadcaster: MjpegBroadcaster | None = None
 
         self._device_id = coordinator.config_entry.unique_id
@@ -143,8 +145,3 @@ class FlashForgeCamera(Camera):
                 return frame
 
             return await async_get_still_stream(request, next_image, "image/jpeg", 0)
-
-    @property
-    def available(self) -> bool:
-        """Return True if entity is available."""
-        return self.coordinator.last_update_success
