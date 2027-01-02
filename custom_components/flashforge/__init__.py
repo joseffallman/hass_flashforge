@@ -16,7 +16,11 @@ from homeassistant.core import (
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 
 from .const import DOMAIN
-from .data_update_coordinator import FlashForgeDataUpdateCoordinator, scan_interval
+from .data_update_coordinator import (
+    FlashForgeDataUpdateCoordinator,
+    error_message,
+    scan_interval,
+)
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -40,8 +44,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:  #
     try:
         await coordinator.async_config_entry_first_refresh()
     except (TimeoutError, ConnectionError) as err:
-        _LOGGER.debug("Printer not responding: %s", err)
-        raise ConfigEntryNotReady(err) from err
+        msg = error_message(err)
+        _LOGGER.debug("Printer not responding: %s", msg)
+        raise ConfigEntryNotReady(msg) from err
     # Save the coordinator object to be able to access it later on.
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     entry.async_on_unload(entry.add_update_listener(async_update_options))

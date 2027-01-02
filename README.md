@@ -40,6 +40,8 @@ Platform | Description
 ## Options
 The polling interval can be changed in the options of the integration (default 60 s). Some printer firmwares (e.g. Creator 3 V1.4.8, Adventurer 3) stop accepting network connections after many requests until the printer is restarted. A longer interval makes that less likely.
 
+If the printer misses an update, the sensors keep their last values and the printer is asked again after 30 seconds. They only become unavailable if it doesn't answer then either.
+
 The printer accepts only one network connection at a time. The integration connects for each update and disconnects right away, so FlashPrint can still connect.
 
 ## Remaining time
